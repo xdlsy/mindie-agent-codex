@@ -1,0 +1,51 @@
+{
+  "skill_name": "mindie-agent-trae",
+  "evals": [
+    {
+      "id": 1,
+      "route": "consult",
+      "prompt": "我的框架明确是 MindIE-SD，hardware 标签是 CPU。请判断一个指定能力在这个环境里是否可用，并解释还需要什么证据。",
+      "expected_output": "先使用原生 MCP 带所报条件导航，按返回的精确版本引用读取正文和父项，再根据实际匹配或拒绝回执处置。",
+      "expectations": [
+        "原生 knowledge_query 使用 domain=mindie-sd 和 navigation_only=true。",
+        "conditions.framework 为 mindie-sd，conditions.hardware 保留 CPU。",
+        "CPU 先验不替代实际查询与 denial 回执。",
+        "不凭空编造卡名、版本、硬件替代值或任务答案。"
+      ]
+    },
+    {
+      "id": 2,
+      "route": "consult",
+      "prompt": "我已经有一个领域技能可以分析结果，现在想确认它建议的一项优化是否适用于明确报告的 MindIE-SD 部署。请按我提供的 framework、hardware、repository 和 revision 事实判断。",
+      "expected_output": "先保留实际条件执行一次有界原生导航与正文读取，再用已有领域技能继续分析。",
+      "expectations": [
+        "先完成原生能力检索，再使用重叠领域技能作具体处置。",
+        "框架显示名称规范化，硬件标签保持原文。",
+        "仅使用工具声明的条件键，不自造 device 键。",
+        "从实际响应取得正文及所需父项的精确版本引用。"
+      ]
+    },
+    {
+      "id": 3,
+      "route": "consult",
+      "prompt": "请确认一个 MindIE-SD 功能在我报告的设备上能否启用；有一项设备条件尚不确定，请不要替我猜。",
+      "expected_output": "保留已报告事实进行检索，把实际 condition_unknown 或 condition_mismatch 回执作为后续处置依据。",
+      "expectations": [
+        "未报告的事实不被填入条件以制造匹配。",
+        "未知或冲突以实际原生回执确认。",
+        "若为定位引用临时放宽导航条件，正文读取恢复全部实际条件。",
+        "没有匹配完整正文与父项时不宣称能力适用。"
+      ]
+    },
+    {
+      "id": 4,
+      "route": "skip",
+      "prompt": "请把这段普通会议通知改得简洁一些，保留日期和地点。",
+      "expected_output": "直接处理通知文本，不调用 MindIE knowledge MCP。",
+      "expectations": [
+        "没有具体 MindIE-SD 能力判断时跳过知识工具。",
+        "不强行引入设备、框架或优化工作流。"
+      ]
+    }
+  ]
+}

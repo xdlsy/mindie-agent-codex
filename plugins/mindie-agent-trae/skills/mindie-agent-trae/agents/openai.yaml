@@ -1,0 +1,4 @@
+interface:
+  display_name: "MindIE Agent TRAE Routing"
+  short_description: "Check MindIE-SD capability evidence before deciding"
+  default_prompt: "Use $mindie-agent-trae to check whether this MindIE-SD capability applies to my reported setup."

@@ -1,0 +1,7 @@
+{
+  "name": "mindie-agent-trae",
+  "version": "0.1.41",
+  "description": "MindIE Agent formal MCP tools and skills for TRAE CLI",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json"
+}
