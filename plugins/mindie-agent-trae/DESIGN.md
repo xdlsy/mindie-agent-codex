@@ -143,3 +143,28 @@ work ran alongside the main agent's MCP/knowledge changes, with no shared
 source edits. No public README, acceptance targets, existing tests or skill
 policy was changed. The host configuration finding is recorded here for the
 main agent to decide whether it should become a reusable case.
+
+## Directory aliases and venv identity
+
+Resolve interpreter parent directories and retain the selected interpreter
+leaf, so directory aliases such as macOS `/var` and `/private/var` identify
+the same venv without following its Python symlink to the system executable.
+Compare profile Python using the same identity. Different venv parents remain
+different even when their interpreter leaves share a system target.
+
+Resolve formal scripts and plugin-binding directory paths before comparison.
+Keep physically resolved workspace boundaries: an external interpreter parent
+or external CLI-home directory symlink is rejected before output creation or
+installer subprocesses. A venv Python leaf pointing to system Python is allowed.
+After physical validation, retain the caller's venv, profile, data and home
+path spellings in emitted configuration. Directory alias normalization governs
+identity and containment, while these public output paths keep their spelling.
+
+Ten new tests simulate aliases on Linux and cover accepted bindings plus
+external-parent, cross-venv and CLI-home negative controls. Together with the
+unchanged original thirteen tests, twenty-three tests pass. Two new cases run
+the original materialization and external-CLI-home tests under an aliased
+temporary directory without editing those frozen tests. A plugin materialized
+through these aliases also passes native TRAE CLI validation. This evidence
+does not claim macOS execution; rerun the suite on macOS's default temporary
+directory before declaring platform acceptance.

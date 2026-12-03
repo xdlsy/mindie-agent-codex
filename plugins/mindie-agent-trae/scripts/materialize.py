@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -26,6 +25,12 @@ def workspace_path(workspace: Path, path: Path, label: str) -> Path:
     if not path.is_relative_to(workspace):
         raise ValueError(f"{label} must be inside the workspace")
     return path
+
+
+def interpreter_identity(path: Path) -> Path:
+    """Resolve directory aliases while retaining the venv interpreter leaf."""
+    selected = path.expanduser()
+    return selected.parent.resolve() / selected.name
 
 
 def toml_value(value):
@@ -64,37 +69,42 @@ def verify_formal_source(root: Path, base: str = PINNED_REVISION) -> dict:
 
 def materialize(workspace: Path, profile: Path, python: Path, output: Path, data_home: Path | None = None) -> dict:
     workspace = workspace.expanduser().resolve(strict=True)
+    profile_spelling = profile.expanduser().absolute()
+    python_spelling = python.expanduser().absolute()
+    data_spelling = (data_home or profile_spelling.parent / "trae-data").expanduser().absolute()
     profile = workspace_path(workspace, profile, "profile")
     output = workspace_path(workspace, output, "output")
-    data_home = workspace_path(workspace, data_home or profile.parent / "trae-data", "data home")
+    data_home = workspace_path(workspace, data_spelling, "data home")
     # A venv Python is normally a symlink to a system binary; preserve its venv path.
-    python = Path(os.path.abspath(python.expanduser()))
+    python = interpreter_identity(python)
     if not python.is_relative_to(workspace) or not python.is_file():
         raise ValueError("runtime Python must be a file inside the workspace")
     config = json.loads(profile.read_text(encoding="utf-8"))
-    if config.get("python") != str(python):
+    configured_python = config.get("python")
+    if not isinstance(configured_python, str) or interpreter_identity(Path(configured_python)) != python:
         raise ValueError("profile Python must equal the selected runtime Python")
     formal = SOURCE_ROOT / "plugins/mindie-agent"
     launcher = formal / "scripts/hook_launcher.py"
-    if config.get("runtime_scripts", str(launcher.parent)) != str(launcher.parent):
+    runtime_scripts = config.get("runtime_scripts", str(launcher.parent))
+    if not isinstance(runtime_scripts, str) or Path(runtime_scripts).expanduser().resolve() != launcher.parent:
         raise ValueError("profile runtime_scripts must refer to the pinned formal scripts")
     revisions = verify_formal_source(SOURCE_ROOT)
     if output.exists():
         raise FileExistsError(f"plugin output already exists: {output}")
     env = {
-        "MINDIE_AGENT_CONFIG": str(profile),
-        "MINDIE_CONFIG_HOME": str(profile.parent),
-        "MINDIE_DATA_HOME": str(data_home),
-        "MINDIE_REMOTE_STATE_DIR": str(data_home / "remote-state"),
+        "MINDIE_AGENT_CONFIG": str(profile_spelling),
+        "MINDIE_CONFIG_HOME": str(profile_spelling.parent),
+        "MINDIE_DATA_HOME": str(data_spelling),
+        "MINDIE_REMOTE_STATE_DIR": str(data_spelling / "remote-state"),
         "PLUGIN_ROOT": str(formal),
-        "PLUGIN_DATA": str(data_home / "plugin-data"),
-        "XDG_RUNTIME_DIR": str(data_home / "runtime"),
+        "PLUGIN_DATA": str(data_spelling / "plugin-data"),
+        "XDG_RUNTIME_DIR": str(data_spelling / "runtime"),
         "DBUS_SESSION_BUS_ADDRESS": "",
     }
     servers = {}
     for name, role, timeout in (("mindie-tools", "tools-mcp", 510), ("mindie-remote-dev", "remote-mcp", 720)):
         servers[name] = {
-            "command": str(python),
+            "command": str(python_spelling),
             "args": ["-B", str(launcher), "--seed", SHARED_SEED_VERSION, role],
             "env": dict(env),
             "startup_timeout_sec": 120,
@@ -120,9 +130,9 @@ def materialize(workspace: Path, profile: Path, python: Path, output: Path, data
         "shared_seed_version": SHARED_SEED_VERSION,
         **revisions,
         "plugin_path": str(output),
-        "profile_path": str(profile),
-        "python": str(python),
-        "data_home": str(data_home),
+        "profile_path": str(profile_spelling),
+        "python": str(python_spelling),
+        "data_home": str(data_spelling),
         "launcher_sha256": hashlib.sha256(launcher.read_bytes()).hexdigest(),
         "frozen_hooks_sha256": hashlib.sha256((formal / "hooks/hooks.json").read_bytes()).hexdigest(),
         "hooks_loaded": False,
